@@ -1,0 +1,51 @@
+[
+  {
+    "model": "always_home",
+    "n": 3325,
+    "accuracy": 0.4493233082706767,
+    "log_loss": 7.607881097934335,
+    "brier": 1.1013500794078004
+  },
+  {
+    "model": "class_prior (train)",
+    "n": 3325,
+    "accuracy": 0.4493233082706767,
+    "log_loss": 1.0687779797293269,
+    "brier": 0.6460667851775671
+  },
+  {
+    "model": "logistic_regression",
+    "n": 3325,
+    "accuracy": 0.5157894736842106,
+    "log_loss": 0.9928821176723552,
+    "brier": 0.5920412563550644
+  },
+  {
+    "model": "always_home [odds subset]",
+    "n": 2904,
+    "accuracy": 0.4486914600550964,
+    "log_loss": 7.616610402995869,
+    "brier": 1.1026137720478755
+  },
+  {
+    "model": "logistic_regression [odds subset]",
+    "n": 2904,
+    "accuracy": 0.5216942148760331,
+    "log_loss": 0.9860222605106167,
+    "brier": 0.5871651884269969
+  },
+  {
+    "model": "market_consensus [odds subset]",
+    "n": 2904,
+    "accuracy": 0.5306473829201102,
+    "log_loss": 0.9684348903143499,
+    "brier": 0.5759973230429024
+  },
+  {
+    "model": "bet365 [odds subset]",
+    "n": 2904,
+    "accuracy": 0.53133608815427,
+    "log_loss": 0.967719390182794,
+    "brier": 0.5756454048712291
+  }
+]

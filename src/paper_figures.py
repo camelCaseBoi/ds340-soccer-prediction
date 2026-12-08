@@ -23,14 +23,39 @@ def style(ax):
     ax.grid(axis="x", color=GRID, lw=0.7, zorder=0)
 
 
+# All plotted metrics are loaded from the saved results file, never typed in.
+with open("../outputs/experiments.json") as f:
+    EXP = json.load(f)
+BYNAME = {r["model"]: r for r in EXP["model_grid"]}
+
 # ---------------------------------------------------------------- fig 1
-# Model comparison on validation (best variant of each family) + market
+# Model comparison on validation. Every bar, the market's included, is the
+# log loss on the SAME odds-covered subset (n stored per row), so the
+# comparison uses matching rows. Best variant per family = lowest
+# full-validation log loss within the family.
+
+
+def best_of(prefix):
+    fam = [r for r in EXP["model_grid"]
+           if r["model"].startswith(prefix) and r["log_loss"] is not None]
+    return min(fam, key=lambda r: r["log_loss"])
+
+
+bar_rows = [
+    ("Market consensus", BYNAME["market_consensus"], ORANGE),
+    ("Logistic regression", best_of("LR"), BLUE),
+    ("MLP", best_of("MLP"), BLUE),
+    ("XGBoost", best_of("XGB"), BLUE),
+    ("Class prior", BYNAME["class_prior"], GRAY),
+]
+n_odds = {r[1]["n_odds"] for r in bar_rows}
+assert len(n_odds) == 1, "all bars must be scored on the same matches"
+
 fig, ax = plt.subplots(figsize=(7, 3.6), dpi=150)
 fig.patch.set_facecolor(SURFACE)
-names = ["Market consensus*", "Logistic regression", "MLP (32)",
-         "XGBoost (d=3)", "Class prior"]
-vals = [0.9684, 0.9928, 0.9967, 1.0114, 1.0688]
-colors = [ORANGE, BLUE, BLUE, BLUE, GRAY]
+names = [r[0] for r in bar_rows]
+vals = [r[1]["log_loss_odds"] for r in bar_rows]
+colors = [r[2] for r in bar_rows]
 bars = ax.barh(names[::-1], vals[::-1], color=colors[::-1], height=0.62,
                zorder=3, edgecolor=SURFACE, linewidth=2)
 for b, v in zip(bars, vals[::-1]):
@@ -39,21 +64,20 @@ for b, v in zip(bars, vals[::-1]):
 ax.set_xlim(0.94, 1.09)
 style(ax)
 ax.grid(axis="y", visible=False)
-ax.set_xlabel("Log loss on validation season 2014/15 (lower is better)",
-              color=TEXT2)
+ax.set_xlabel(f"Log loss, validation 2014/15, same odds-covered matches "
+              f"(n = {n_odds.pop():,}); lower is better", color=TEXT2)
 ax.set_title("Model comparison — simple beats complex on pre-match features",
              color=TEXT, fontsize=11, loc="left")
-ax.text(0.94, -0.32, "*market scored on its odds-covered subset",
-        transform=ax.get_yaxis_transform(), color=TEXT2, fontsize=8)
 fig.tight_layout()
 fig.savefig("../outputs/fig_model_comparison.png", facecolor=SURFACE)
 
 # ---------------------------------------------------------------- fig 2
-# Feature-set ablation (LR)
+# Feature-set ablation (LR rows from the saved results)
+abl = [r for r in EXP["feature_ablation"] if r["model"].startswith("LR")]
 fig, ax = plt.subplots(figsize=(7, 3.2), dpi=150)
 fig.patch.set_facecolor(SURFACE)
 names = ["Form only (8 feats)", "+ venue, rest, H2H (16)", "+ Elo (20, full)"]
-vals = [1.0263, 1.0103, 0.9929]
+vals = [r["log_loss"] for r in abl]
 bars = ax.barh(names[::-1], vals[::-1], color=BLUE, height=0.58, zorder=3,
                edgecolor=SURFACE, linewidth=2)
 for b, v in zip(bars, vals[::-1]):

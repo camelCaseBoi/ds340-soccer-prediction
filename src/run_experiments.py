@@ -7,9 +7,14 @@ All model selection happens on the 2014/15 validation season. The 2015/16
 test season is NOT used here (see final_test.py for the single held-out run).
 
 Experiments:
-1. Model comparison: logistic regression vs XGBoost vs MLP (small grids)
-2. Probability calibration of the best model: Platt (sigmoid) vs isotonic,
-   calibrators fitted with 3-fold CV on the training seasons only
+1. Model comparison: logistic regression vs XGBoost vs MLP (small grids).
+   Every row records metrics on the full validation season AND on its
+   odds-covered subset, so model-vs-market comparisons use matching rows.
+2. Probability calibration (Platt vs isotonic) of the best LR and the best
+   XGBoost configuration from the grid. Chronology is preserved: the base
+   model is fitted on seasons 2008/09-2012/13 and the calibrator on the
+   LAST training season, 2013/14 (a forward holdout), so the calibrator
+   never sees data from before its base model's training period ended.
 3. Feature-set ablation: form-only vs +context (venue/rest/h2h) vs +Elo (all)
 4. Rolling-window ablation: N = 3 / 5 / 10 (separate feature builds)
 
@@ -21,6 +26,7 @@ import json
 import numpy as np
 import pandas as pd
 from sklearn.calibration import CalibratedClassifierCV
+from sklearn.frozen import FrozenEstimator
 from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
 from sklearn.neural_network import MLPClassifier
@@ -86,55 +92,99 @@ def eval_on(model, X_tr, y_tr, X_va, y_va, name, feats=None):
     return m, p
 
 
+def enc(y):
+    return pd.Categorical(y, categories=CLASSES).codes
+
+
 def main():
     df, tr, va = load("../outputs/features.csv")
     y_tr, y_va = tr["outcome"].values, va["outcome"].values
     results = {}
 
+    # odds-covered subset of validation: the SAME rows for every model and
+    # for the market, so comparisons are apples to apples
+    has_mkt = va[["market_pH", "market_pD", "market_pA"]].notna().all(axis=1).values
+    p_mkt = va.loc[has_mkt, ["market_pH", "market_pD", "market_pA"]].values
+
+    def with_subset(m, p):
+        """Attach odds-subset metrics to a row (same matches as the market)."""
+        sub = metrics(m["model"], y_va[has_mkt], p[has_mkt])
+        m["accuracy_odds"] = sub["accuracy"]
+        m["log_loss_odds"] = sub["log_loss"]
+        m["brier_odds"] = sub["brier"]
+        m["n_odds"] = sub["n"]
+        return m
+
     # ---------------- 1. model comparison (small grids, tuned on val) ----
     rows = []
     for C in [0.1, 1.0, 10.0]:
-        m, _ = eval_on(lr_pipe(C), tr[ALL_FEATS], y_tr, va[ALL_FEATS], y_va,
+        m, p = eval_on(lr_pipe(C), tr[ALL_FEATS], y_tr, va[ALL_FEATS], y_va,
                        f"LR C={C}")
-        rows.append(m)
+        rows.append(with_subset(m, p))
     for md, ne, lr_ in [(3, 400, 0.05), (4, 400, 0.05), (5, 300, 0.05),
                         (4, 600, 0.03)]:
-        m, _ = eval_on(xgb(max_depth=md, n_estimators=ne, learning_rate=lr_),
+        m, p = eval_on(xgb(max_depth=md, n_estimators=ne, learning_rate=lr_),
                        tr[ALL_FEATS], y_tr, va[ALL_FEATS], y_va,
                        f"XGB depth={md} trees={ne} lr={lr_}")
-        rows.append(m)
+        rows.append(with_subset(m, p))
     for hidden, alpha in [((32,), 1e-3), ((64, 32), 1e-3), ((64, 32), 1e-2)]:
-        m, _ = eval_on(mlp_pipe(hidden, alpha), tr[ALL_FEATS], y_tr,
+        m, p = eval_on(mlp_pipe(hidden, alpha), tr[ALL_FEATS], y_tr,
                        va[ALL_FEATS], y_va, f"MLP {hidden} a={alpha}")
-        rows.append(m)
+        rows.append(with_subset(m, p))
+    # class-prior and market reference rows on the same subset
+    prior = np.array([(y_tr == c).mean() for c in CLASSES])
+    rows.append(with_subset(
+        metrics("class_prior", y_va, np.tile(prior, (len(va), 1))),
+        np.tile(prior, (len(va), 1))))
+    mkt_row = metrics("market_consensus", y_va[has_mkt], p_mkt)
+    mkt_row.update({"accuracy_odds": mkt_row["accuracy"],
+                    "log_loss_odds": mkt_row["log_loss"],
+                    "brier_odds": mkt_row["brier"], "n_odds": mkt_row["n"],
+                    "accuracy": None, "log_loss": None, "brier": None,
+                    "n": None})  # market exists only on the odds subset
+    rows.append(mkt_row)
     results["model_grid"] = rows
-    grid = pd.DataFrame(rows).sort_values("log_loss")
-    print("\n=== Model grid (validation 2014/15) ===")
+    grid = pd.DataFrame(rows).sort_values("log_loss_odds")
+    print("\n=== Model grid (validation 2014/15; *_odds = odds subset) ===")
     print(grid.to_string(index=False, float_format=lambda x: f"{x:.4f}"))
 
-    best_name = grid.iloc[0]["model"]
-    print(f"\nBest by val log loss: {best_name}")
+    # ---------------- 2. calibration, chronology preserved ----------------
+    # Base model: seasons 2008/09-2012/13. Calibrator: 2013/14, the last
+    # training season (forward holdout). Evaluated on val 2014/15.
+    # Calibrated models are the grid winners: LR C=0.1 and XGB depth=3.
+    cal_fit = tr[tr.season != "2013/2014"]
+    cal_hold = tr[tr.season == "2013/2014"]
+    assert cal_fit["date"].max() < cal_hold["date"].min()
+    y_cf, y_ch = cal_fit["outcome"].values, cal_hold["outcome"].values
+    print(f"\ncalibration: base fit n={len(cal_fit)}, "
+          f"forward holdout 2013/14 n={len(cal_hold)}")
 
-    # ---------------- 2. calibration of the best model -------------------
-    # Calibrators fitted via 3-fold CV on TRAIN only, evaluated on val.
-    best_xgb = xgb()  # depth=4, trees=400, lr=0.05 default
-    base_lr = lr_pipe(1.0)
     cal_rows = []
-    for label, base in [("XGB", best_xgb), ("LR", base_lr)]:
-        m, _ = eval_on(base.__class__(**base.get_params()) if label == "XGB"
-                       else lr_pipe(1.0),
-                       tr[ALL_FEATS], y_tr, va[ALL_FEATS], y_va,
-                       f"{label} uncalibrated")
-        cal_rows.append(m)
-        for method in ["sigmoid", "isotonic"]:
-            cc = CalibratedClassifierCV(
-                xgb() if label == "XGB" else lr_pipe(1.0),
-                method=method, cv=3)
-            m, _ = eval_on(cc, tr[ALL_FEATS], y_tr, va[ALL_FEATS], y_va,
-                           f"{label} + {method}")
-            cal_rows.append(m)
+    # --- XGB, best grid config (depth=3, 400 trees, lr=0.05)
+    m, _ = eval_on(xgb(max_depth=3), tr[ALL_FEATS], y_tr, va[ALL_FEATS],
+                   y_va, "XGB d3 uncalibrated (fit full train)")
+    cal_rows.append(m)
+    xgb_base = xgb(max_depth=3)
+    xgb_base.fit(cal_fit[ALL_FEATS], enc(y_cf))
+    for method in ["sigmoid", "isotonic"]:
+        cc = CalibratedClassifierCV(FrozenEstimator(xgb_base), method=method)
+        cc.fit(cal_hold[ALL_FEATS], enc(y_ch))
+        p = cc.predict_proba(va[ALL_FEATS])      # classes 0,1,2 = H,D,A
+        cal_rows.append(metrics(f"XGB d3 + {method} (fwd holdout)", y_va, p))
+    # --- LR, best grid config (C=0.1)
+    m, _ = eval_on(lr_pipe(0.1), tr[ALL_FEATS], y_tr, va[ALL_FEATS], y_va,
+                   "LR C=0.1 uncalibrated (fit full train)")
+    cal_rows.append(m)
+    lr_base = lr_pipe(0.1)
+    lr_base.fit(cal_fit[ALL_FEATS], y_cf)
+    for method in ["sigmoid", "isotonic"]:
+        cc = CalibratedClassifierCV(FrozenEstimator(lr_base), method=method)
+        cc.fit(cal_hold[ALL_FEATS], y_ch)
+        order = [list(cc.classes_).index(c) for c in CLASSES]
+        p = cc.predict_proba(va[ALL_FEATS])[:, order]
+        cal_rows.append(metrics(f"LR C=0.1 + {method} (fwd holdout)", y_va, p))
     results["calibration"] = cal_rows
-    print("\n=== Calibration (validation) ===")
+    print("\n=== Calibration (validation; chronological forward holdout) ===")
     print(pd.DataFrame(cal_rows).to_string(index=False,
                                            float_format=lambda x: f"{x:.4f}"))
 

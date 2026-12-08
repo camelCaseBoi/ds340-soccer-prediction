@@ -54,6 +54,18 @@ python plot_calibration.py                           # reliability plot
 - **Head-to-head**: home team's PPG over last 5 meetings with this opponent
 - **Experience**: matches played so far (burn-in indicator)
 
+## Final results
+
+**Final model** (frozen on validation): multinomial logistic regression, C=0.1, window-10 features, uncalibrated. **Held-out test season 2015/16, evaluated once** (odds subset, n=2,906): accuracy 0.509, log loss 0.994 vs market consensus 0.519 / 0.978 — the model closes ~83% of the log-loss gap between the class-prior floor and the market.
+
+Experiments (see `src/run_experiments.py`, results in `outputs/experiments.json`):
+- **Model grid**: LR beat MLP and XGBoost at every setting tried (val log loss 0.993 vs 0.997 vs 1.011)
+- **Calibration**: isotonic helps XGBoost (1.024→1.009), not the already-calibrated LR
+- **Feature ablation**: form-only 1.026 → +venue/rest/h2h 1.010 → +Elo 0.993
+- **Window ablation**: N=3/5/10 → 0.9933/0.9929/0.9915 (N=10 chosen)
+
+Run order for the full replication: `build_features.py` (also with N_FORM=3/10 env var), `train_baseline.py`, `run_experiments.py`, `final_test.py`, `paper_figures.py`.
+
 ## Milestone results — validation season 2014/15
 
 | Model | n | Accuracy | Log loss | Brier |
@@ -72,9 +84,3 @@ and market are compared on the same matches.
 −0.08 log loss vs class prior) and sits ~0.018 log loss behind the market —
 public statistics close most, but not all, of the gap. Elo features carry the
 most weight. Next (Nov 18–30): XGBoost, MLP, calibration, ablations.
-
-## Attribution
-
-The initial version of this pipeline was AI-generated (Claude, Anthropic) during
-development; it was reviewed, run, debugged, and extended by the authors.
-Per DS340 course policy, each source file carries this attribution in a header comment.

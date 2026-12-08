@@ -37,7 +37,8 @@ import pandas as pd
 from elo import EloRater
 from odds import market_probs, sanity_check
 
-N_FORM = 5          # rolling window (proposal: vary 3/5/10 later)
+import os
+N_FORM = int(os.environ.get("N_FORM", "5"))   # rolling window (ablation: 3/5/10)
 N_H2H = 5           # head-to-head window
 REST_CAP = 30.0     # cap rest days (off-season breaks)
 

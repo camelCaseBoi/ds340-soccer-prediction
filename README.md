@@ -16,13 +16,28 @@ at `data/database.sqlite`.
 ## How to run
 
 ```bash
-pip install pandas scikit-learn matplotlib
+pip install -r requirements.txt          # pinned, tested versions (incl. xgboost)
 cd src
-python explore.py          ../data/database.sqlite   # sanity checks + split sizes
-python build_features.py   ../data/database.sqlite ../outputs/features.csv
-python train_baseline.py   ../outputs/features.csv   # metrics vs naive + odds
-python plot_calibration.py                           # reliability plot
+
+# 1. sanity checks + split sizes
+python explore.py ../data/database.sqlite
+
+# 2. feature builds (window 5 default, plus the 3- and 10-match ablation builds)
+python build_features.py ../data/database.sqlite ../outputs/features.csv
+N_FORM=3  python build_features.py ../data/database.sqlite ../outputs/features_w3.csv
+N_FORM=10 python build_features.py ../data/database.sqlite ../outputs/features_w10.csv
+
+# 3. baseline, experiment suite, final held-out test, figures
+python train_baseline.py  ../outputs/features.csv
+python run_experiments.py
+python final_test.py
+python plot_calibration.py
+python paper_figures.py
 ```
+
+Note: `outputs/features.csv.zip` in this repo is the pre-built window-5 feature
+dataset (zipped to fit GitHub). Either `unzip outputs/features.csv.zip -d outputs/`
+or regenerate it with step 2 above — the two are identical.
 
 ## What each file does
 
@@ -63,8 +78,6 @@ Experiments (see `src/run_experiments.py`, results in `outputs/experiments.json`
 - **Calibration**: isotonic helps XGBoost (1.024→1.009), not the already-calibrated LR
 - **Feature ablation**: form-only 1.026 → +venue/rest/h2h 1.010 → +Elo 0.993
 - **Window ablation**: N=3/5/10 → 0.9933/0.9929/0.9915 (N=10 chosen)
-
-Run order for the full replication: `build_features.py` (also with N_FORM=3/10 env var), `train_baseline.py`, `run_experiments.py`, `final_test.py`, `paper_figures.py`.
 
 ## Milestone results — validation season 2014/15
 

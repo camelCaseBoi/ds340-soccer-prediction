@@ -5,114 +5,176 @@
       "n": 3325,
       "accuracy": 0.5160902255639098,
       "log_loss": 0.9927800076394863,
-      "brier": 0.5920127167155782
+      "brier": 0.5920127167155782,
+      "accuracy_odds": 0.5223829201101928,
+      "log_loss_odds": 0.98592744278413,
+      "brier_odds": 0.5871429500584957,
+      "n_odds": 2904
     },
     {
       "model": "LR C=1.0",
       "n": 3325,
       "accuracy": 0.5157894736842106,
       "log_loss": 0.9928821176723552,
-      "brier": 0.5920412563550644
+      "brier": 0.5920412563550644,
+      "accuracy_odds": 0.5216942148760331,
+      "log_loss_odds": 0.9860222605106167,
+      "brier_odds": 0.5871651884269969,
+      "n_odds": 2904
     },
     {
       "model": "LR C=10.0",
       "n": 3325,
       "accuracy": 0.5157894736842106,
       "log_loss": 0.9928981333407932,
-      "brier": 0.592046310714739
+      "brier": 0.592046310714739,
+      "accuracy_odds": 0.5216942148760331,
+      "log_loss_odds": 0.9860375154096185,
+      "brier_odds": 0.5871695056104583,
+      "n_odds": 2904
     },
     {
       "model": "XGB depth=3 trees=400 lr=0.05",
       "n": 3325,
       "accuracy": 0.5061654135338346,
       "log_loss": 1.0113507821708412,
-      "brier": 0.6038502855608866
+      "brier": 0.6038502855608866,
+      "accuracy_odds": 0.5079201101928374,
+      "log_loss_odds": 1.0057409518018245,
+      "brier_odds": 0.5998617143547947,
+      "n_odds": 2904
     },
     {
       "model": "XGB depth=4 trees=400 lr=0.05",
       "n": 3325,
       "accuracy": 0.49714285714285716,
       "log_loss": 1.0241400215856695,
-      "brier": 0.6114511409457853
+      "brier": 0.6114511409457853,
+      "accuracy_odds": 0.49931129476584024,
+      "log_loss_odds": 1.0191458048199444,
+      "brier_odds": 0.6077194871333201,
+      "n_odds": 2904
     },
     {
       "model": "XGB depth=5 trees=300 lr=0.05",
       "n": 3325,
       "accuracy": 0.49894736842105264,
       "log_loss": 1.0234165030828781,
-      "brier": 0.6111693788199322
+      "brier": 0.6111693788199322,
+      "accuracy_odds": 0.5017217630853994,
+      "log_loss_odds": 1.018564214149817,
+      "brier_odds": 0.6075272059855642,
+      "n_odds": 2904
     },
     {
       "model": "XGB depth=4 trees=600 lr=0.03",
       "n": 3325,
       "accuracy": 0.5037593984962406,
       "log_loss": 1.01760218767454,
-      "brier": 0.6076858023095358
+      "brier": 0.6076858023095358,
+      "accuracy_odds": 0.506198347107438,
+      "log_loss_odds": 1.012401616371297,
+      "brier_odds": 0.6039090760073068,
+      "n_odds": 2904
     },
     {
       "model": "MLP (32,) a=0.001",
       "n": 3325,
       "accuracy": 0.5109774436090225,
       "log_loss": 0.9966608327548446,
-      "brier": 0.5950848664186719
+      "brier": 0.5950848664186719,
+      "accuracy_odds": 0.5168732782369146,
+      "log_loss_odds": 0.9886974749144208,
+      "brier_odds": 0.5896113811259788,
+      "n_odds": 2904
     },
     {
       "model": "MLP (64, 32) a=0.001",
       "n": 3325,
       "accuracy": 0.510375939849624,
       "log_loss": 0.9994712908551119,
-      "brier": 0.5962218150825064
+      "brier": 0.5962218150825064,
+      "accuracy_odds": 0.5137741046831956,
+      "log_loss_odds": 0.9926518617113484,
+      "brier_odds": 0.5914165948827561,
+      "n_odds": 2904
     },
     {
       "model": "MLP (64, 32) a=0.01",
       "n": 3325,
       "accuracy": 0.5121804511278195,
       "log_loss": 0.9997298636695007,
-      "brier": 0.596258496622554
+      "brier": 0.596258496622554,
+      "accuracy_odds": 0.5151515151515151,
+      "log_loss_odds": 0.9930837543895161,
+      "brier_odds": 0.5915731040999447,
+      "n_odds": 2904
+    },
+    {
+      "model": "class_prior",
+      "n": 3325,
+      "accuracy": 0.4493233082706767,
+      "log_loss": 1.0687779797293269,
+      "brier": 0.6460667851775671,
+      "accuracy_odds": 0.4486914600550964,
+      "log_loss_odds": 1.0688428786965656,
+      "brier_odds": 0.6461628074731774,
+      "n_odds": 2904
+    },
+    {
+      "model": "market_consensus",
+      "n": null,
+      "accuracy": null,
+      "log_loss": null,
+      "brier": null,
+      "accuracy_odds": 0.5306473829201102,
+      "log_loss_odds": 0.9684348903143499,
+      "brier_odds": 0.5759973230429024,
+      "n_odds": 2904
     }
   ],
   "calibration": [
     {
-      "model": "XGB uncalibrated",
-      "n": 3325,
-      "accuracy": 0.49714285714285716,
-      "log_loss": 1.0241400215856695,
-      "brier": 0.6114511409457853
-    },
-    {
-      "model": "XGB + sigmoid",
+      "model": "XGB d3 uncalibrated (fit full train)",
       "n": 3325,
       "accuracy": 0.5061654135338346,
-      "log_loss": 1.0132074577848509,
-      "brier": 0.6056096021147698
+      "log_loss": 1.0113507821708412,
+      "brier": 0.6038502855608866
     },
     {
-      "model": "XGB + isotonic",
+      "model": "XGB d3 + sigmoid (fwd holdout)",
       "n": 3325,
-      "accuracy": 0.5070676691729323,
-      "log_loss": 1.0091351501728,
-      "brier": 0.6030173408859
+      "accuracy": 0.5145864661654135,
+      "log_loss": 1.001141177386757,
+      "brier": 0.5979698369999942
     },
     {
-      "model": "LR uncalibrated",
+      "model": "XGB d3 + isotonic (fwd holdout)",
       "n": 3325,
-      "accuracy": 0.5157894736842106,
-      "log_loss": 0.9928821176723552,
-      "brier": 0.5920412563550644
+      "accuracy": 0.5151879699248121,
+      "log_loss": 1.0133118447188985,
+      "brier": 0.5986901911048715
     },
     {
-      "model": "LR + sigmoid",
+      "model": "LR C=0.1 uncalibrated (fit full train)",
       "n": 3325,
-      "accuracy": 0.5181954887218045,
-      "log_loss": 0.995065263010575,
-      "brier": 0.5932909311641936
+      "accuracy": 0.5160902255639098,
+      "log_loss": 0.9927800076394863,
+      "brier": 0.5920127167155782
     },
     {
-      "model": "LR + isotonic",
+      "model": "LR C=0.1 + sigmoid (fwd holdout)",
       "n": 3325,
-      "accuracy": 0.5169924812030076,
-      "log_loss": 0.9970395732092691,
-      "brier": 0.5933494199708679
+      "accuracy": 0.5190977443609023,
+      "log_loss": 0.9940411597701879,
+      "brier": 0.5927623136381194
+    },
+    {
+      "model": "LR C=0.1 + isotonic (fwd holdout)",
+      "n": 3325,
+      "accuracy": 0.5160902255639098,
+      "log_loss": 1.078416949320324,
+      "brier": 0.593261984090605
     }
   ],
   "feature_ablation": [

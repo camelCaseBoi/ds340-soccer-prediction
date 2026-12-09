@@ -2,9 +2,10 @@
 
 Nehal Ramlukan and Omar Ettaleb
 
-Code and outputs for the **Nov 17 milestone**: cleaned, leakage-free feature
-dataset + working logistic regression baseline, evaluated against an
-always-predict-home-win baseline and against bookmaker odds.
+Code and outputs for the **final project**: a leakage-resistant feature
+pipeline, a model comparison (logistic regression, XGBoost, MLP) with
+calibration and ablations, and a single held-out evaluation against
+bookmaker odds.
 
 ## Data
 
@@ -74,8 +75,9 @@ or regenerate it with step 2 above — the two are identical.
 **Final model** (frozen on validation): multinomial logistic regression, C=0.1, window-10 features, uncalibrated. **Held-out test season 2015/16, evaluated once** (odds subset, n=2,906): accuracy 0.509, log loss 0.994 vs market consensus 0.519 / 0.978 — the model closes ~83% of the log-loss gap between the class-prior floor and the market.
 
 Experiments (see `src/run_experiments.py`, results in `outputs/experiments.json`):
-- **Model grid**: LR beat MLP and XGBoost at every setting tried (val log loss 0.993 vs 0.997 vs 1.011)
-- **Calibration**: isotonic helps XGBoost (1.024→1.009), not the already-calibrated LR
+- **Model grid**: LR beat MLP and XGBoost at every setting tried (val log loss 0.993 vs 0.997 vs 0.996); XGBoost needs to be small (depth 2) — deeper configs degrade monotonically to 1.024
+- **Calibration** (chronological forward holdout, like-for-like base): Platt gives small consistent gains over its own base; isotonic overfits the holdout and hurts log loss; nothing beats full-train uncalibrated LR
+- **Final-combo check**: C=0.1 × window-10 verified together on validation (0.9915) before freezing
 - **Feature ablation**: form-only 1.026 → +venue/rest/h2h 1.010 → +Elo 0.993
 - **Window ablation**: N=3/5/10 → 0.9933/0.9929/0.9915 (N=10 chosen)
 
@@ -97,3 +99,18 @@ and market are compared on the same matches.
 −0.08 log loss vs class prior) and sits ~0.018 log loss behind the market —
 public statistics close most, but not all, of the gap. Elo features carry the
 most weight. Next (Nov 18–30): XGBoost, MLP, calibration, ablations.
+
+## Known issues
+
+- `parse_shots` in `src/build_features.py` returns 0 (not missing) for an
+  empty-but-present event blob such as `<shoton />`, producing impossible
+  zero shot averages in some FR/DE/IT/ES matches. Found in post-hoc review and
+  deliberately not changed before submission: the fix alters the feature
+  matrix and every downstream number, and validation checks show LR results
+  are barely affected by the shots features. The corrected logic is described
+  in a comment at the function.
+- The leakage assertions in `build_features.py` are sanity checks (split
+  ordering, empty first-match form, valid Elo expectation), not proofs; the
+  main defense is the read-before-update chronological pass. An independent
+  synthetic test (perturbing one match's score and checking that its own
+  features do not change) found no leakage.

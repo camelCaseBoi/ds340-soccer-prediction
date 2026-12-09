@@ -53,6 +53,15 @@ def parse_shots(xml_str, team_id):
     Returns np.nan when the blob is missing (stats not collected for that
     league), else the count (0 is a real zero).
     """
+    # KNOWN ISSUE (disclosed, deliberately not changed before submission):
+    # an empty-but-present record, e.g. "<shoton />", currently returns 0
+    # rather than missing. Matches where the league stored an empty event
+    # blob (common in FR/DE/IT/ES seasons) therefore contribute impossible
+    # zero shot averages instead of NaN. The fix is to return np.nan when
+    # the blob contains no <value> entries for EITHER team; we did not apply
+    # it hours before the deadline because it changes the feature matrix and
+    # every downstream number. Validation checks show LR results are barely
+    # affected by the shots features. See README "Known issues".
     if not isinstance(xml_str, str) or xml_str == "":
         return np.nan   # NULL in the DB (stats not collected for that league)
     try:

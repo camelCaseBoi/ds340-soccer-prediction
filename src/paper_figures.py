@@ -45,7 +45,7 @@ bar_rows = [
     ("Market consensus", BYNAME["market_consensus"], ORANGE),
     ("Logistic regression", best_of("LR"), BLUE),
     ("MLP", best_of("MLP"), BLUE),
-    ("XGBoost", best_of("XGB"), BLUE),
+    ("XGBoost", best_of("XGB"), BLUE),  # grid-best config per family
     ("Class prior", BYNAME["class_prior"], GRAY),
 ]
 n_odds = {r[1]["n_odds"] for r in bar_rows}
@@ -66,7 +66,7 @@ style(ax)
 ax.grid(axis="y", visible=False)
 ax.set_xlabel(f"Log loss, validation 2014/15, same odds-covered matches "
               f"(n = {n_odds.pop():,}); lower is better", color=TEXT2)
-ax.set_title("Model comparison — simple beats complex on pre-match features",
+ax.set_title("Model comparison — the market leads; LR is the best public-data model",
              color=TEXT, fontsize=11, loc="left")
 fig.tight_layout()
 fig.savefig("../outputs/fig_model_comparison.png", facecolor=SURFACE)

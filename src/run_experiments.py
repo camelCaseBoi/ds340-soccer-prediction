@@ -121,7 +121,8 @@ def main():
         m, p = eval_on(lr_pipe(C), tr[ALL_FEATS], y_tr, va[ALL_FEATS], y_va,
                        f"LR C={C}")
         rows.append(with_subset(m, p))
-    for md, ne, lr_ in [(3, 400, 0.05), (4, 400, 0.05), (5, 300, 0.05),
+    for md, ne, lr_ in [(2, 200, 0.10), (2, 300, 0.05), (3, 200, 0.10),
+                        (3, 400, 0.05), (4, 400, 0.05), (5, 300, 0.05),
                         (4, 600, 0.03)]:
         m, p = eval_on(xgb(max_depth=md, n_estimators=ne, learning_rate=lr_),
                        tr[ALL_FEATS], y_tr, va[ALL_FEATS], y_va,
@@ -160,23 +161,42 @@ def main():
           f"forward holdout 2013/14 n={len(cal_hold)}")
 
     cal_rows = []
-    # --- XGB, best grid config (depth=3, 400 trees, lr=0.05)
-    m, _ = eval_on(xgb(max_depth=3), tr[ALL_FEATS], y_tr, va[ALL_FEATS],
-                   y_va, "XGB d3 uncalibrated (fit full train)")
+    # Like-for-like: the calibrated models' base is fitted on the REDUCED
+    # train (2008/09-2012/13), so the fair uncalibrated comparator is the
+    # same base model used raw. The full-train uncalibrated row is also
+    # reported, as the deployment alternative.
+    best_md = min((r for r in rows if r["model"].startswith("XGB")),
+                  key=lambda r: r["log_loss"])["model"]
+    import re as _re
+    _m = _re.search(r"depth=(\d+) trees=(\d+) lr=([\d.]+)", best_md)
+    BD, BT, BL = int(_m.group(1)), int(_m.group(2)), float(_m.group(3))
+    print(f"calibrating grid-best XGB: depth={BD} trees={BT} lr={BL}")
+
+    # --- XGB, grid-best config
+    m, _ = eval_on(xgb(max_depth=BD, n_estimators=BT, learning_rate=BL),
+                   tr[ALL_FEATS], y_tr, va[ALL_FEATS],
+                   y_va, "XGB best uncalibrated (full train)")
     cal_rows.append(m)
-    xgb_base = xgb(max_depth=3)
+    xgb_base = xgb(max_depth=BD, n_estimators=BT, learning_rate=BL)
     xgb_base.fit(cal_fit[ALL_FEATS], enc(y_cf))
+    p_base = xgb_base.predict_proba(va[ALL_FEATS])
+    cal_rows.append(metrics("XGB best uncalibrated (reduced train, "
+                            "like-for-like base)", y_va, p_base))
     for method in ["sigmoid", "isotonic"]:
         cc = CalibratedClassifierCV(FrozenEstimator(xgb_base), method=method)
         cc.fit(cal_hold[ALL_FEATS], enc(y_ch))
         p = cc.predict_proba(va[ALL_FEATS])      # classes 0,1,2 = H,D,A
-        cal_rows.append(metrics(f"XGB d3 + {method} (fwd holdout)", y_va, p))
+        cal_rows.append(metrics(f"XGB best + {method} (fwd holdout)", y_va, p))
     # --- LR, best grid config (C=0.1)
     m, _ = eval_on(lr_pipe(0.1), tr[ALL_FEATS], y_tr, va[ALL_FEATS], y_va,
-                   "LR C=0.1 uncalibrated (fit full train)")
+                   "LR C=0.1 uncalibrated (full train)")
     cal_rows.append(m)
     lr_base = lr_pipe(0.1)
     lr_base.fit(cal_fit[ALL_FEATS], y_cf)
+    order_b = [list(lr_base.classes_).index(c) for c in CLASSES]
+    cal_rows.append(metrics("LR C=0.1 uncalibrated (reduced train, "
+                            "like-for-like base)", y_va,
+                            lr_base.predict_proba(va[ALL_FEATS])[:, order_b]))
     for method in ["sigmoid", "isotonic"]:
         cc = CalibratedClassifierCV(FrozenEstimator(lr_base), method=method)
         cc.fit(cal_hold[ALL_FEATS], y_ch)
@@ -193,9 +213,11 @@ def main():
     for fname, feats in [("form only", FORM_ONLY),
                          ("+ venue/rest/h2h", CONTEXT),
                          ("+ Elo (all)", ALL_FEATS)]:
-        for label, mk in [("LR", lambda: lr_pipe(1.0)), ("XGB", xgb)]:
-            m, _ = eval_on(mk() if label == "LR" else xgb(),
-                           tr[feats], y_tr, va[feats], y_va,
+        for label in ["LR", "XGB"]:
+            # XGB uses its grid-best config, not a default
+            model = lr_pipe(1.0) if label == "LR" else \
+                xgb(max_depth=BD, n_estimators=BT, learning_rate=BL)
+            m, _ = eval_on(model, tr[feats], y_tr, va[feats], y_va,
                            f"{label}: {fname}", feats)
             abl_rows.append(m)
     results["feature_ablation"] = abl_rows
@@ -216,6 +238,21 @@ def main():
     print("\n=== Rolling-window ablation (validation, LR) ===")
     print(pd.DataFrame(win_rows).to_string(index=False,
                                            float_format=lambda x: f"{x:.4f}"))
+
+    # ---------------- 5. final-combo check on validation ------------------
+    # The final model combines the best C (0.1) with the best window (10).
+    # The combination itself is verified on validation before being frozen.
+    dfw, trw, vaw = load("../outputs/features_w10.csv")
+    combo_rows = []
+    for C in [0.1, 1.0]:
+        m, _ = eval_on(lr_pipe(C), trw[ALL_FEATS], trw["outcome"].values,
+                       vaw[ALL_FEATS], vaw["outcome"].values,
+                       f"LR C={C} window=10")
+        combo_rows.append(m)
+    results["final_combo_check"] = combo_rows
+    print("\n=== Final-combo check (validation, window-10 features) ===")
+    print(pd.DataFrame(combo_rows).to_string(index=False,
+                                             float_format=lambda x: f"{x:.4f}"))
 
     with open("../outputs/experiments.json", "w") as f:
         json.dump(results, f, indent=2)
